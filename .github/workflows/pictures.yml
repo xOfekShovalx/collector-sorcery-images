@@ -1,0 +1,41 @@
+name: Add new card pictures
+
+on:
+  schedule:
+    - cron: "41 3 * * 1" # Mondays 03:41 UTC
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: [tools/**, .github/workflows/pictures.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pictures
+  cancel-in-progress: false
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Pillow
+        run: python3 -m pip install --quiet "Pillow==11.*"
+      - name: Download and shrink new pictures
+        env:
+          DRIVE_API_KEY: ${{ secrets.DRIVE_API_KEY }}
+        run: python3 -I tools/fetch_pictures.py
+      - name: Commit new pictures
+        run: |
+          git add img manifest.json
+          if git diff --cached --quiet; then echo "No new pictures"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Add card pictures $(date -u +%F)"
+          git pull --rebase origin main
+          git push
